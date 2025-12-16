@@ -1,0 +1,162 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Interactive Bézier Rope</title>
+  <style>
+    body { margin: 0; background: #111; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<script>
+/* ===============================
+   CANVAS SETUP
+================================ */
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+/* ===============================
+   VECTOR UTILITIES
+================================ */
+function vec(x, y) {
+  return { x, y };
+}
+
+/* ===============================
+   CONTROL POINTS
+================================ */
+let P0 = vec(100, canvas.height / 2);
+let P3 = vec(canvas.width - 100, canvas.height / 2);
+
+let P1 = vec(canvas.width / 3, canvas.height / 2);
+let P2 = vec(2 * canvas.width / 3, canvas.height / 2);
+
+/* Spring values */
+let v1 = vec(0, 0);
+let v2 = vec(0, 0);
+
+const k = 0.02;        // spring strength
+const damping = 0.9;
+
+/* Target controlled by mouse */
+let target = vec(canvas.width / 2, canvas.height / 2);
+
+/* ===============================
+   MOUSE INPUT
+================================ */
+canvas.addEventListener("mousemove", e => {
+  target.x = e.clientX;
+  target.y = e.clientY;
+});
+
+/* ===============================
+   BÉZIER FUNCTION
+================================ */
+function bezier(t, P0, P1, P2, P3) {
+  const u = 1 - t;
+  const tt = t * t;
+  const uu = u * u;
+  const uuu = uu * u;
+  const ttt = tt * t;
+
+  return {
+    x: uuu * P0.x +
+       3 * uu * t * P1.x +
+       3 * u * tt * P2.x +
+       ttt * P3.x,
+
+    y: uuu * P0.y +
+       3 * uu * t * P1.y +
+       3 * u * tt * P2.y +
+       ttt * P3.y
+  };
+}
+
+/* ===============================
+   TANGENT FUNCTION
+================================ */
+function bezierTangent(t, P0, P1, P2, P3) {
+  return {
+    x: 3 * (1 - t) * (1 - t) * (P1.x - P0.x) +
+       6 * (1 - t) * t * (P2.x - P1.x) +
+       3 * t * t * (P3.x - P2.x),
+
+    y: 3 * (1 - t) * (1 - t) * (P1.y - P0.y) +
+       6 * (1 - t) * t * (P2.y - P1.y) +
+       3 * t * t * (P3.y - P2.y)
+  };
+}
+
+/* ===============================
+   UPDATE PHYSICS
+================================ */
+function updateSpring(P, v) {
+  let ax = -k * (P.x - target.x) - damping * v.x;
+  let ay = -k * (P.y - target.y) - damping * v.y;
+
+  v.x += ax;
+  v.y += ay;
+
+  P.x += v.x;
+  P.y += v.y;
+}
+
+/* ===============================
+   DRAW LOOP
+================================ */
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  /* Update springs */
+  updateSpring(P1, v1);
+  updateSpring(P2, v2);
+
+  /* Draw Bézier curve */
+  ctx.beginPath();
+  for (let t = 0; t <= 1; t += 0.01) {
+    let p = bezier(t, P0, P1, P2, P3);
+    if (t === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.strokeStyle = "#00ffcc";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  /* Draw tangents */
+  for (let t = 0; t <= 1; t += 0.1) {
+    let p = bezier(t, P0, P1, P2, P3);
+    let tan = bezierTangent(t, P0, P1, P2, P3);
+
+    let len = Math.sqrt(tan.x * tan.x + tan.y * tan.y);
+    tan.x /= len;
+    tan.y /= len;
+
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + tan.x * 30, p.y + tan.y * 30);
+    ctx.strokeStyle = "yellow";
+    ctx.stroke();
+  }
+
+  /* Draw control points */
+  [P0, P1, P2, P3].forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = "red";
+    ctx.fill();
+  });
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+
+</body>
+</html>
